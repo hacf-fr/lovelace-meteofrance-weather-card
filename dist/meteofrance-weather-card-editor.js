@@ -96,16 +96,6 @@ const editorTranslations = {
 
 const domains = ["sensor", "input_number"];
 
-const DefaultSensors = new Map([
-  ["detailEntity", "_rain_chance"],
-  ["cloudCoverEntity", "_cloud_cover"],
-  ["rainChanceEntity", "_rain_chance"],
-  ["freezeChanceEntity", "_freeze_chance"],
-  ["snowChanceEntity", "_snow_chance"],
-  ["uvEntity", "_uv"],
-  ["rainForecastEntity", "_next_rain"],
-]);
-
 export class MeteofranceWeatherCardEditor extends LitElement {
   setConfig(config) {
     this._config = { ...config };
@@ -244,14 +234,16 @@ export class MeteofranceWeatherCardEditor extends LitElement {
     `;
   }
 
+  // ha-textfield n'existe plus depuis HA 2026.5 : on passe par le sélecteur texte, stable entre versions.
   renderTextField(label, state, configAttr) {
     return html`
-      <ha-textfield
-        label="${label}"
-        .value="${state}"
-        .configValue=${configAttr}
-        @input=${this._valueChanged}
-      ></ha-textfield>
+      <ha-selector
+        .hass=${this.hass}
+        .selector=${{ text: {} }}
+        .value=${state}
+        .label=${label}
+        @value-changed=${(ev) => this._textChanged(ev, configAttr)}
+      ></ha-selector>
     `;
   }
 
@@ -371,6 +363,25 @@ export class MeteofranceWeatherCardEditor extends LitElement {
     fireEvent(this, "config-changed", { config: this._config });
   }
 
+  _textChanged(ev, configAttr) {
+    ev.stopPropagation();
+    if (!this._config || !this.hass) return;
+    const value = ev.detail.value;
+    if (value === undefined || value === null || value === "") {
+      const newConfig = { ...this._config };
+      delete newConfig[configAttr];
+      this._config = newConfig;
+    } else {
+      this._config = { ...this._config, [configAttr]: value };
+    }
+    // Debounce : le sélecteur texte émet value-changed à chaque frappe
+    if (!this._debounceTimers) this._debounceTimers = {};
+    clearTimeout(this._debounceTimers[configAttr]);
+    this._debounceTimers[configAttr] = setTimeout(() => {
+      fireEvent(this, "config-changed", { config: this._config });
+    }, 300);
+  }
+
   _numberChanged(ev, configAttr) {
     if (!this._config || !this.hass) return;
     this._config = { ...this._config, [configAttr]: ev.detail.value };
@@ -383,26 +394,16 @@ export class MeteofranceWeatherCardEditor extends LitElement {
     if (state !== undefined) {
       const friendly_name = state.attributes.friendly_name;
       this._config = { ...this._config, ["name"]: friendly_name || "" };
-      
-      const entity = this.hass.entities[weatherEntityNameFull];
-      const parent_device_id = entity?.device_id;
-      if (parent_device_id) {
-        Object.keys(this.hass.entities).forEach(entityName => {
-          const ent = this.hass.entities[entityName];
-          if (ent?.device_id === parent_device_id && entityName.includes("_weather_alert")) {
-            this._config = { ...this._config, ["alertEntity"]: entityName };
-          }
-        });
-      }
     }
 
-    DefaultSensors.forEach((sensorSuffix, configAttribute) => {
-      // Ne pas écraser les entités déjà configurées manuellement
-      if (configAttribute in this._config) return;
-      const entity = "sensor." + weatherEntityName + sensorSuffix;
-      if (this.hass.states[entity] !== undefined) {
-        this._config = { ...this._config, [configAttribute]: entity };
-      }
+    // Détection partagée avec la carte (clé de traduction HA ≥ 2026.12, sinon suffixe d'entity_id)
+    const card = customElements.get("meteofrance-weather-card");
+    if (!card) return;
+    const sensors = card.findMeteoFranceSensors(this.hass, weatherEntityNameFull);
+    Object.entries(sensors).forEach(([configAttribute, entity]) => {
+      // Ne pas écraser les entités déjà configurées manuellement (l'alerte suit l'entité weather)
+      if (configAttribute !== "alertEntity" && configAttribute in this._config) return;
+      this._config = { ...this._config, [configAttribute]: entity };
     });
   }
 
@@ -420,16 +421,7 @@ export class MeteofranceWeatherCardEditor extends LitElement {
           ...this._config,
           [target.configValue]: target.checked !== undefined ? target.checked : target.value,
         };
-        // Debounce uniquement pour les champs texte (ha-textfield émet @input à chaque frappe)
-        if (target.tagName && target.tagName.toLowerCase() === "ha-textfield") {
-          if (!this._debounceTimers) this._debounceTimers = {};
-          clearTimeout(this._debounceTimers[target.configValue]);
-          this._debounceTimers[target.configValue] = setTimeout(() => {
-            fireEvent(this, "config-changed", { config: this._config });
-          }, 300);
-        } else {
-          fireEvent(this, "config-changed", { config: this._config });
-        }
+        fireEvent(this, "config-changed", { config: this._config });
       }
     }
   }
@@ -441,7 +433,6 @@ export class MeteofranceWeatherCardEditor extends LitElement {
       .switch-option ha-switch { flex-shrink: 0; }
       .switch-label { color: var(--primary-text-color); font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
       .section-header { display: flex; align-items: center; justify-content: space-between; font-weight: bold; padding: 8px 0 4px; border-top: 1px solid var(--divider-color); margin-top: 8px; }
-      ha-textfield { display: block; width: 100%; margin-bottom: 8px; }
       ha-selector { display: block; margin-bottom: 8px; }
     `;
   }

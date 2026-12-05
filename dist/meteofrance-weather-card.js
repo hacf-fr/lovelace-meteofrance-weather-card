@@ -23,15 +23,37 @@ const weatherIconsDay = {
   "exceptional": "exceptional",
 };
 
+// [option de config, suffixe d'entity_id historique, clé de traduction de l'intégration Météo-France]
+// Depuis HA 2026.12, les entity_id des nouvelles installations dépendent de la langue : on identifie
+// les capteurs par leur clé de traduction, et on garde le suffixe pour les installations plus anciennes.
 const DefaultSensors = [
-  ["detailEntity", "_rain_chance"],
-  ["cloudCoverEntity", "_cloud_cover"],
-  ["rainChanceEntity", "_rain_chance"],
-  ["freezeChanceEntity", "_freeze_chance"],
-  ["snowChanceEntity", "_snow_chance"],
-  ["uvEntity", "_uv"],
-  ["rainForecastEntity", "_next_rain"],
+  ["detailEntity", "_rain_chance", "rain_probability"],
+  ["cloudCoverEntity", "_cloud_cover", "cloud_cover"],
+  ["rainChanceEntity", "_rain_chance", "rain_probability"],
+  ["freezeChanceEntity", "_freeze_chance", "frost_probability"],
+  ["snowChanceEntity", "_snow_chance", "snow_probability"],
+  ["uvEntity", "_uv", "uv_index"],
+  ["rainForecastEntity", "_next_rain", "next_rain"],
 ];
+
+// Entités configurables dont un changement d'état doit rafraîchir la carte
+const TrackedEntityKeys = [
+  ...new Set(DefaultSensors.map((sensor) => sensor[0])),
+  "alertEntity",
+  "temperature_entity",
+];
+
+// Icônes des capteurs Météo-France : depuis HA 2026.12, elles ne sont plus dans attributes.icon
+// mais dans les traductions d'icônes de l'intégration (icons.json).
+const MeteoFranceIcons = {
+  "cloud_cover": "mdi:weather-partly-cloudy",
+  "frost_probability": "mdi:snowflake",
+  "rain_probability": "mdi:weather-rainy",
+  "snow_probability": "mdi:weather-snowy",
+  "uv_index": "mdi:sunglasses",
+  "weather_alert": "mdi:weather-cloudy-alert",
+  "wind_gust": "mdi:weather-windy-variant",
+};
 
 const weatherIconsNight = {
   ...weatherIconsDay,
@@ -191,14 +213,13 @@ function hasConfigOrEntityChanged(element, changedProps) {
     if (!element._config || !element._config.entity) {
       return true;
     }
-    const entityName = element._config.entity.split(".")[1];
     return (
       oldHass.states[element._config.entity] !==
         element.hass.states[element._config.entity] ||
       oldHass.states["sun.sun"] !== element.hass.states["sun.sun"] ||
-      !DefaultSensors.every((sensor) => {
-        const sensorName = "sensor." + entityName + sensor[1];
-        return oldHass.states[sensorName] === element.hass.states[sensorName];
+      TrackedEntityKeys.some((key) => {
+        const entityId = element._config[key];
+        return entityId && oldHass.states[entityId] !== element.hass.states[entityId];
       })
     );
   }
@@ -248,17 +269,39 @@ class MeteofranceWeatherCard extends LitElement {
   }
 
   static getWeatherEntitiesFromEntity(hass, entityName, allEntities) {
-    let entities = {};
-    DefaultSensors.forEach((sensor) => {
-      const sensorName = "sensor." + entityName + sensor[1];
-      if (hass.states[sensorName] !== undefined && allEntities.includes(sensorName)) {
-        entities = {
-          ...entities,
-          [sensor[0]]: sensorName,
-        };
-      }
+    const sensors = this.findMeteoFranceSensors(hass, "weather." + entityName);
+    return Object.fromEntries(
+      Object.entries(sensors).filter(([, entityId]) => allEntities.includes(entityId))
+    );
+  }
+
+  // Capteurs Météo-France associés à une entité weather : { option de config: entity_id }.
+  // Recherche d'abord sur l'appareil de l'entité weather par clé de traduction (HA ≥ 2026.12),
+  // puis par suffixe d'entity_id (installations antérieures).
+  static findMeteoFranceSensors(hass, weatherEntityId) {
+    const registry = hass.entities || {};
+    const deviceId = registry[weatherEntityId]?.device_id;
+    const deviceEntities = deviceId
+      ? Object.values(registry).filter(
+          (ent) => ent.device_id === deviceId && ent.platform === "meteo_france"
+        )
+      : [];
+    const entityName = weatherEntityId.split(".")[1];
+    const sensors = {};
+
+    DefaultSensors.forEach(([configAttr, suffix, translationKey]) => {
+      const byKey = deviceEntities.find((ent) => ent.translation_key === translationKey);
+      const entityId = byKey ? byKey.entity_id : "sensor." + entityName + suffix;
+      if (hass.states[entityId] !== undefined) sensors[configAttr] = entityId;
     });
-    return entities;
+
+    const alert = deviceEntities.find(
+      (ent) => ent.translation_key === "weather_alert" || ent.entity_id.includes("_weather_alert")
+    );
+    if (alert && hass.states[alert.entity_id] !== undefined) {
+      sensors.alertEntity = alert.entity_id;
+    }
+    return sensors;
   }
 
   // Mise à jour des champs de configuration si nécessaire
@@ -627,10 +670,21 @@ _unsubscribeDailyForecastEvents() {
       ? this.renderDetail(
           entity.state,
           labelOverride || entity.attributes.friendly_name,
-          entity.attributes.icon,
+          this.getEntityIcon(entity),
           unitOverride !== undefined ? unitOverride : entity.attributes.unit_of_measurement
         )
       : "";
+  }
+
+  // Icône d'une entité : icône personnalisée par l'utilisateur, puis attribut icon,
+  // puis icône de l'intégration Météo-France (HA ≥ 2026.12 n'expose plus attributes.icon).
+  getEntityIcon(entity) {
+    const entry = this.hass.entities?.[entity.entity_id];
+    return (
+      entry?.icon ||
+      entity.attributes.icon ||
+      (entry?.platform === "meteo_france" ? MeteoFranceIcons[entry.translation_key] : undefined)
+    );
   }
 
   renderDetail(state, label, icon, unit) {

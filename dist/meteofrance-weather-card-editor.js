@@ -305,16 +305,26 @@ export class MeteofranceWeatherCardEditor extends LitElement {
     `;
   }
 
+  // ha-formfield n'affiche plus son libellé depuis HA 2026.12 (#188) : libellé rendu manuellement.
   renderSwitchOption(label, state, configAttr) {
     return html`
-      <ha-formfield .label=${label}>
+      <div class="switch-option">
         <ha-switch
           .checked=${state}
           .configValue="${configAttr}"
+          aria-label=${label}
           @change="${this._valueChanged}"
         ></ha-switch>
-      </ha-formfield>
+        <span class="switch-label" @click=${this._toggleSwitchFromLabel}>${label}</span>
+      </div>
     `;
+  }
+
+  _toggleSwitchFromLabel(ev) {
+    const sw = ev.currentTarget.previousElementSibling;
+    if (!sw || sw.disabled) return;
+    sw.checked = !sw.checked;
+    sw.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
 
   renderActionSection(label, action, configKey) {
@@ -427,7 +437,9 @@ export class MeteofranceWeatherCardEditor extends LitElement {
   static get styles() {
     return css`
       .switches { margin: 4px 0 8px; display: flex; flex-flow: row wrap; padding: 0; }
-      .switches ha-formfield { width: 50%; min-height: 40px; align-items: center; }
+      .switches .switch-option { width: 50%; min-height: 40px; display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding-right: 8px; }
+      .switch-option ha-switch { flex-shrink: 0; }
+      .switch-label { color: var(--primary-text-color); font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
       .section-header { display: flex; align-items: center; justify-content: space-between; font-weight: bold; padding: 8px 0 4px; border-top: 1px solid var(--divider-color); margin-top: 8px; }
       ha-textfield { display: block; width: 100%; margin-bottom: 8px; }
       ha-selector { display: block; margin-bottom: 8px; }

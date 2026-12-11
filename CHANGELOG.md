@@ -14,6 +14,9 @@ de la version au moment de la release.
   `detailEntity` pointe sur le capteur de vigilance, et « - » au lieu de « unknown % » quand
   Météo-France ne fournit pas une valeur (ex. probabilité de neige) — #191
 
+### Divers
+- Logo de la carte (dossier `brand/`), affiché en tête du README — #193
+
 ## v2.0.4 — 2026-12-05
 
 ### Compatibilité Home Assistant 2026.12 (#189)

@@ -1353,6 +1353,7 @@ _unsubscribeDailyForecastEvents() {
 
       .forecast > li {
         flex: 1;
+        padding: 0 0.2em;
         border-right: 0.1em solid var(--divider-color, #d9d9d9);
       }
 
@@ -1363,6 +1364,12 @@ _unsubscribeDailyForecastEvents() {
       .forecast ul.day {
         align-items: center;
         width: auto;
+      }
+
+      /* Pas de retour à la ligne dans une colonne : quand les colonnes ne tiennent pas
+         toutes, la ligne défile au lieu de couper « 11 km/h » ou « SAM. 12 » (#190). */
+      .forecast ul.day > li {
+        white-space: nowrap;
       }
 
       .forecast ul.day > *:first-child {

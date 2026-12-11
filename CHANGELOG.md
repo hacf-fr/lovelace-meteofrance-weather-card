@@ -10,6 +10,9 @@ de la version au moment de la release.
 - Prévisions horaires et journalières : le texte des colonnes ne passe plus à la ligne
   (« 11 km/h », « SAM. 12 ») quand beaucoup de colonnes sont affichées sur un petit écran ;
   la ligne défile horizontalement — #190
+- Détails : état de vigilance traduit (« Vert » au lieu de « green » depuis HA 2026.12) quand
+  `detailEntity` pointe sur le capteur de vigilance, et « - » au lieu de « unknown % » quand
+  Météo-France ne fournit pas une valeur (ex. probabilité de neige) — #191
 
 ## v2.0.4 — 2026-12-05
 

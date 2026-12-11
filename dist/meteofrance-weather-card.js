@@ -666,14 +666,25 @@ _unsubscribeDailyForecastEvents() {
   }
 
   renderMeteoFranceDetail(entity, labelOverride, unitOverride) {
-    return entity !== undefined
-      ? this.renderDetail(
-          entity.state,
-          labelOverride || entity.attributes.friendly_name,
-          this.getEntityIcon(entity),
-          unitOverride !== undefined ? unitOverride : entity.attributes.unit_of_measurement
-        )
-      : "";
+    if (entity === undefined) return "";
+    const label = labelOverride || entity.attributes.friendly_name;
+    const icon = this.getEntityIcon(entity);
+    const isNumeric = entity.state !== "" && !isNaN(Number(entity.state));
+    // Valeurs non numériques (vigilance « green », « unknown », « unavailable »…) :
+    // depuis HA 2026.12 l'intégration Météo-France expose des états bruts traduits
+    // par le frontend, on affiche donc l'état traduit, sans unité.
+    if (!isNumeric) {
+      const state = this.hass.formatEntityState
+        ? this.hass.formatEntityState(entity)
+        : entity.state;
+      return this.renderDetail(state, label, icon);
+    }
+    return this.renderDetail(
+      entity.state,
+      label,
+      icon,
+      unitOverride !== undefined ? unitOverride : entity.attributes.unit_of_measurement
+    );
   }
 
   // Icône d'une entité : icône personnalisée par l'utilisateur, puis attribut icon,

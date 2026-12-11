@@ -666,14 +666,30 @@ _unsubscribeDailyForecastEvents() {
   }
 
   renderMeteoFranceDetail(entity, labelOverride, unitOverride) {
-    return entity !== undefined
-      ? this.renderDetail(
-          entity.state,
-          labelOverride || entity.attributes.friendly_name,
-          this.getEntityIcon(entity),
-          unitOverride !== undefined ? unitOverride : entity.attributes.unit_of_measurement
-        )
-      : "";
+    if (entity === undefined) return "";
+    const label = labelOverride || entity.attributes.friendly_name;
+    const icon = this.getEntityIcon(entity);
+    // Valeur absente (Météo-France ne fournit pas toujours les probabilités, ex. neige) :
+    // un tiret, comme pour les rafales nulles, plutôt que « unknown % » ou « Inconnu ».
+    if (entity.state === "unknown" || entity.state === "unavailable") {
+      return this.renderDetail("-", label, icon);
+    }
+    const isNumeric = entity.state !== "" && !isNaN(Number(entity.state));
+    // Autres valeurs non numériques (vigilance « green »…) : depuis HA 2026.12
+    // l'intégration Météo-France expose des états bruts traduits par le frontend,
+    // on affiche donc l'état traduit, sans unité.
+    if (!isNumeric) {
+      const state = this.hass.formatEntityState
+        ? this.hass.formatEntityState(entity)
+        : entity.state;
+      return this.renderDetail(state, label, icon);
+    }
+    return this.renderDetail(
+      entity.state,
+      label,
+      icon,
+      unitOverride !== undefined ? unitOverride : entity.attributes.unit_of_measurement
+    );
   }
 
   // Icône d'une entité : icône personnalisée par l'utilisateur, puis attribut icon,

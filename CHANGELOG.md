@@ -4,7 +4,7 @@ Les changements notables de la carte sont listés ici, du plus récent au plus a
 Chaque pull request ajoute sa ligne dans la section « Non publié », qui devient la section
 de la version au moment de la release.
 
-## Non publié
+## v2.0.5 — 2026-12-21
 
 ### Corrections
 - Prévisions horaires et journalières : le texte des colonnes ne passe plus à la ligne

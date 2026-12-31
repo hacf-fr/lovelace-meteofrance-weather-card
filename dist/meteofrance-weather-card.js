@@ -86,6 +86,7 @@ const translations = {
       "sunny": "Nuit claire",
     },
     "windDirections": ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO","N"],
+    "feelsLike": "Ressenti",
     "wind": "Vent",
     "windGust": "Rafales",
     "windGustMax": "Max.",
@@ -140,6 +141,7 @@ const translations = {
       "sunny": "Clear night",
     },
     "windDirections": ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW","N"],
+    "feelsLike": "Feels like",
     "wind": "Wind",
     "windGust": "Gusts",
     "windGustMax": "Max.",
@@ -312,7 +314,7 @@ class MeteofranceWeatherCard extends LitElement {
     const boolKeys = [
       "current", "details", "daily_forecast", "hourly_forecast",
       "alert_forecast", "one_hour_forecast", "animated_icons",
-      "show_sun", "show_name", "show_temperature", "wind_gust_zero_dash",
+      "show_sun", "show_name", "show_temperature", "show_apparent_temperature", "wind_gust_zero_dash",
       "hourly_wind", "hourly_wind_gust", "hourly_precipitation",
       "hourly_humidity", "hourly_wind_icons",
       "daily_wind", "daily_wind_gust", "daily_precipitation",
@@ -568,6 +570,7 @@ _unsubscribeDailyForecastEvents() {
                   : stateObj.attributes.temperature)}
             <sup>${this.getUnit("temperature")}</sup>
           ` : ""}
+          ${this.renderApparentTemperature(stateObj)}
           <ul>
             ${this.renderMeteoFranceDetail(
               this.hass.states[this._config.detailEntity]
@@ -575,6 +578,19 @@ _unsubscribeDailyForecastEvents() {
           </ul>
         </li>
       </ul>
+    `;
+  }
+
+  // Température ressentie fournie par l'entité météo : option désactivée par défaut,
+  // rien n'est affiché si l'intégration ne fournit pas l'attribut.
+  renderApparentTemperature(stateObj) {
+    const value = stateObj.attributes.apparent_temperature;
+    if (this._config.show_apparent_temperature !== true || value == null) return "";
+    const unit = this.getUnit("temperature");
+    return html`
+      <div class="apparent-temperature">
+        ${this.getTranslations().feelsLike} ${unit == "°F" ? Math.round(value) : value} ${unit}
+      </div>
     `;
   }
 
@@ -1217,6 +1233,12 @@ _unsubscribeDailyForecastEvents() {
       }
 
       .current > li > *:last-child {
+        line-height: 1;
+        font-size: 0.6em;
+        color: var(--secondary-text-color);
+      }
+
+      .apparent-temperature {
         line-height: 1;
         font-size: 0.6em;
         color: var(--secondary-text-color);

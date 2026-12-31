@@ -25,6 +25,7 @@ const editorTranslations = {
     "currentWeather": "Météo actuelle",
     "showName": "Ville",
     "showTemperature": "Température",
+    "showApparentTemperature": "Température ressentie",
     "localTemperature": "Capteur température local",
     "detail": "Détail",
     "details": "Détails",
@@ -62,6 +63,7 @@ const editorTranslations = {
     "currentWeather": "Current weather",
     "showName": "City",
     "showTemperature": "Temperature",
+    "showApparentTemperature": "Feels-like temperature",
     "localTemperature": "Local temperature sensor",
     "detail": "Detail",
     "details": "Details",
@@ -136,6 +138,7 @@ export class MeteofranceWeatherCardEditor extends LitElement {
   get _show_details_columns() { return this._config.show_details_columns !== false; }
   get _show_name() { return this._config.show_name !== false; }
   get _show_temperature() { return this._config.show_temperature !== false; }
+  get _show_apparent_temperature() { return this._config.show_apparent_temperature === true; }
   get _wind_gust_zero_dash() { return this._config.wind_gust_zero_dash !== false; }
   get _tap_action() { return this._config.tap_action || {}; }
   get _hold_action() { return this._config.hold_action || {}; }
@@ -171,6 +174,7 @@ export class MeteofranceWeatherCardEditor extends LitElement {
             <div class="switches">
               ${this.renderSwitchOption(t.showName, this._show_name, "show_name")}
               ${this.renderSwitchOption(t.showTemperature, this._show_temperature, "show_temperature")}
+              ${this.renderSwitchOption(t.showApparentTemperature, this._show_apparent_temperature, "show_apparent_temperature")}
               ${this.renderSwitchOption(t.animatedIcons, this._animated_icons, "animated_icons")}
             </div>
             ${this.renderSensorPicker(t.localTemperature, this._temperature_entity, "temperature_entity")}

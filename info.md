@@ -130,6 +130,7 @@ view:
       # --- Affichage section courante ---
       show_name: true                  # Afficher le nom de la ville
       show_temperature: true           # Afficher la température
+      show_apparent_temperature: false # Afficher la température ressentie
       show_sun: true                   # Afficher lever/coucher du soleil
       animated_icons: true             # Icônes animées (false = statiques)
       wind_gust_zero_dash: false       # Afficher un tiret quand rafale = 0
